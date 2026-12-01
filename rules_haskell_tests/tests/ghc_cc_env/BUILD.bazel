@@ -1,3 +1,4 @@
+load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 load("@rules_haskell//haskell:defs.bzl", "haskell_library")
 load(
     "//tests:analysis_tests.bzl",
@@ -26,17 +27,38 @@ action_test(
     target_under_test = ":lib",
 )
 
+# The ffi.h directory is added on every macOS toolchain.
+action_test(
+    name = "compile_has_ffi_include",
+    argv_contains = ["-optc-iwithsysroot/usr/include/ffi"],
+    mnemonic = "HaskellBuildLibrary",
+    target_compatible_with = ["@platforms//os:macos"],
+    target_under_test = ":lib",
+)
+
+# CI runs macOS with BAZEL_USE_CPP_ONLY_TOOLCHAIN=1, where the cc toolchain
+# does not name the Xcode version. Set --//tests/ghc_cc_env:xcode_toolchain
+# when the cc toolchain is an Xcode one (e.g. apple_support's) to run these.
+bool_flag(
+    name = "xcode_toolchain",
+    build_setting_default = False,
+)
+
+config_setting(
+    name = "xcode_toolchain_enabled",
+    flag_values = {":xcode_toolchain": "True"},
+)
+
 # Xcode toolchains need DEVELOPER_DIR and SDKROOT, which Bazel only sets when
 # the action environment names the Xcode version. The nixpkgs toolchain does
 # not use Xcode, so it gets no Xcode environment, even if an Xcode is installed.
 action_test(
     name = "compile_has_xcode_env",
-    argv_contains = ["-optc-iwithsysroot/usr/include/ffi"],
     env_contains = ["XCODE_VERSION_OVERRIDE"],
     mnemonic = "HaskellBuildLibrary",
     target_compatible_with = select({
-        "//tests:nix": ["@platforms//:incompatible"],
-        "//conditions:default": ["@platforms//os:macos"],
+        ":xcode_toolchain_enabled": ["@platforms//os:macos"],
+        "//conditions:default": ["@platforms//:incompatible"],
     }),
     target_under_test = ":lib",
 )
@@ -47,8 +69,8 @@ action_test(
     env_not_contains = ["SDKROOT"],
     mnemonic = "HaskellLinkStaticLibrary",
     target_compatible_with = select({
-        "//tests:nix": ["@platforms//:incompatible"],
-        "//conditions:default": ["@platforms//os:macos"],
+        ":xcode_toolchain_enabled": ["@platforms//os:macos"],
+        "//conditions:default": ["@platforms//:incompatible"],
     }),
     target_under_test = ":lib",
 )
