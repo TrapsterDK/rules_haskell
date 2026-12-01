@@ -161,12 +161,19 @@ def cc_interop_info(ctx, override_cc_toolchain = None, unsupported_features = []
     # An Xcode cc toolchain (apple_support's wrapped_clang) reads DEVELOPER_DIR
     # and SDKROOT. Bazel fills both in for local darwin spawns only when the
     # action env names the Xcode and SDK versions, as native cc actions do.
-    # Without a detected Xcode (e.g. a nixpkgs toolchain) the SDK version falls
-    # back to Bazel's default, which Bazel then fails to resolve with xcrun.
+    # Only do so when the cc toolchain itself asks for the Xcode versions in its
+    # compile environment. A toolchain that does not use Xcode (e.g. nixpkgs)
+    # leaves them out, and Bazel's default SDK version 10.11 would then fail to
+    # resolve with xcrun, even when some Xcode is installed on the machine.
     xcode_config = getattr(real_ctx.attr, "_xcode_config", None)
     if hs_toolchain.is_darwin and xcode_config and paths.basename(cc_toolchain.ar_executable) != "llvm-libtool-darwin":
-        xcode_config = xcode_config[apple_common.XcodeVersionConfig]
-        if xcode_config.xcode_version() != None:
+        toolchain_env = cc_common.get_environment_variables(
+            feature_configuration = feature_configuration,
+            action_name = C_COMPILE_ACTION_NAME,
+            variables = compile_variables,
+        )
+        if "XCODE_VERSION_OVERRIDE" in toolchain_env:
+            xcode_config = xcode_config[apple_common.XcodeVersionConfig]
             env.update(apple_common.apple_host_system_env(xcode_config))
             env.update(apple_common.target_apple_env(xcode_config, apple_common.platform.macos))
 
