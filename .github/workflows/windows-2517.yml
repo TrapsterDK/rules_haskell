@@ -1,0 +1,24 @@
+name: windows-2517
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci-windows-2517, ci-windows-2517-fix]
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        shell: bash
+        run: |
+          cat >>rules_haskell_tests/.bazelrc.local <<EOF
+          common --config=ci
+          build --config=windows-bindist
+          startup --output_user_root=C:/_bzl
+          EOF
+      - name: Test
+        shell: bash
+        working-directory: rules_haskell_tests
+        run: |
+          bazelisk --noannounce_rc test --config windows-bindist //tests/haskell_cabal_no_execroot/... //tests/haskell_cabal_datafiles/... --test_output=errors
