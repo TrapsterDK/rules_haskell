@@ -21,4 +21,4 @@ jobs:
         shell: bash
         working-directory: rules_haskell_tests
         run: |
-          bazelisk --noannounce_rc test --config windows-bindist //tests/haskell_cabal_no_execroot/... //tests/haskell_cabal_datafiles/... --test_output=errors
+          bazelisk test --noannounce_rc --config windows-bindist //tests/haskell_cabal_no_execroot/... //tests/haskell_cabal_datafiles/... --test_output=errors
